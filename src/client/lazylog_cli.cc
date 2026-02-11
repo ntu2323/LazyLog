@@ -136,7 +136,7 @@ std::pair<uint64_t, uint64_t> LazyLogClient::AppendEntryAll(const std::string &d
 
     do {
         for (auto &dc : dur_clis_) {
-            dc.second->RunERPCOnce();
+            dc.second->DoProgress();
         }
     } while (!allCompleted(tokens));
 
@@ -172,7 +172,9 @@ int LazyLogClient::SpecReadEntry(const uint64_t idx, std::string &data) {
     return ret_v;
 }
 
-void LazyLogClient::doProgress() { ERPCTransport::RunERPCOnce(); }
+void LazyLogClient::doProgress() {
+    if (!dur_clis_.empty()) dur_clis_.begin()->second->DoProgress();
+}
 
 std::tuple<uint64_t, uint64_t, uint16_t> LazyLogClient::GetTail() { return dur_clis_[dl_primary_]->GetNumDurEntry(); }
 

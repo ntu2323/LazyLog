@@ -71,7 +71,7 @@ uint64_t ConsensusLogERPCCli::GetNumOrderedEntries() { return 0; }
 
 void ConsensusLogERPCCli::pollForRpcComplete() {
     while (!complete_) {
-        RunERPCOnce();
+        DoProgress();
     }
     complete_ = false;
 }

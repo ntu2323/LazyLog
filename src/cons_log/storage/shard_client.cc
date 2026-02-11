@@ -136,7 +136,7 @@ bool ShardClient::AppendEntry(const LogEntry& e) {
     rpc_->enqueue_request(session_num_, APPEND_ENTRY_BE, &req_, &resp_, shd_rpc_cont_func_async, &tkn);
 
     while (!tkn.Complete()) {
-        RunERPCOnce();
+        DoProgress();
     }
 
     if (resp_.get_data_size() <= sizeof(Status)) {
@@ -154,7 +154,7 @@ bool ShardClient::ReadEntry(const uint64_t idx, LogEntry& e) {
     rpc_->enqueue_request(session_num_, READ_ENTRY_BE, &req_, &resp_, shd_rpc_cont_func_async, &tkn);
 
     while (!tkn.Complete()) {
-        RunERPCOnce();
+        DoProgress();
     }
 
     if (resp_.get_data_size() <= sizeof(Status)) {

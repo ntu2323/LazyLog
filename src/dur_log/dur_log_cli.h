@@ -1,12 +1,12 @@
 #pragma once
 
 #include "../rpc/common.h"
-#include "../rpc/erpc_transport.h"
 #include "../rpc/rpc_token.h"
+#include "../rpc/transport.h"
 
 namespace lazylog {
 
-class DurabilityLogCli : public ERPCTransport {
+class DurabilityLogCli : public virtual RPCTransport {
    public:
     virtual bool AppendEntry(const LogEntry &e) = 0;
     virtual bool AppendEntryAsync(const LogEntry &e, std::shared_ptr<RPCToken> &token) = 0;

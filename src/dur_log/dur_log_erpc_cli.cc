@@ -186,7 +186,7 @@ bool DurabilityLogERPCCli::CheckAndRunOnce() {
     if (rpc_tkn_.Complete()) {
         return true;
     } else {
-        RunERPCOnce();
+        DoProgress();
         return rpc_tkn_.Complete();
     }
 }
@@ -195,13 +195,13 @@ void DurabilityLogERPCCli::AddPendingReq(std::shared_ptr<RPCToken> &token) { pen
 
 void DurabilityLogERPCCli::CheckPendingReq() {
     if (pending_reqs_.empty()) return;
-    RunERPCOnce();
+    DoProgress();
     if (pending_reqs_.front()->Complete()) pending_reqs_.pop();
 }
 
 void DurabilityLogERPCCli::pollForRpcComplete() {
     while (!complete_) {
-        RunERPCOnce();
+        DoProgress();
     }
     complete_ = false;
 }

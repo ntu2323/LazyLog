@@ -140,7 +140,7 @@ void ShardServerUnoptimized::AppendBatchHandler(erpc::ReqHandle *req_handle, voi
     for (auto &b : backups_) {
         tokens.emplace_back();
         b.second->ReplicateBatchAsync(req->buf_, req->get_data_size(), tokens.back());
-        RunERPCOnce();
+        DoProgress();
     }
 
     {
@@ -150,7 +150,7 @@ void ShardServerUnoptimized::AppendBatchHandler(erpc::ReqHandle *req_handle, voi
     }
 
     while (!allRPCCompleted(tokens)) {
-        RunERPCOnce();
+        DoProgress();
     }
 
     {

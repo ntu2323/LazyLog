@@ -5,6 +5,12 @@ set(DUR_LOG_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/dur_svr.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/erpc_dl_transport.cc)
 
+# Optional: rpclib durability log server transport (set RPCLIB_DIR to rpclib source to enable)
+if(RPCLIB_DIR)
+    list(APPEND DUR_LOG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/rpclib_dl_transport.cc)
+    add_subdirectory(${RPCLIB_DIR} ${CMAKE_BINARY_DIR}/rpclib)
+endif()
+
 add_executable(dursvr ${DUR_LOG_SRC})
 add_executable(basic_flat_cli basic_flat_cli.cc)
 
@@ -16,6 +22,10 @@ target_link_libraries(dursvr
     numa
     glog::glog
     lazylogcli)
+if(RPCLIB_DIR)
+    target_link_libraries(dursvr PRIVATE rpc)
+    target_include_directories(dursvr PRIVATE ${RPCLIB_DIR}/include)
+endif()
 target_compile_definitions(dursvr PRIVATE ERPC_INFINIBAND=true)
 target_include_directories(dursvr PUBLIC ${CMAKE_SOURCE_DIR}/RDMA/release/include)
 

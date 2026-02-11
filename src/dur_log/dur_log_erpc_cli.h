@@ -8,9 +8,11 @@
 #include "dur_log_cli.h"
 #include "glog/logging.h"
 
+#include "../rpc/erpc_transport.h"
+
 namespace lazylog {
 
-class DurabilityLogERPCCli : public DurabilityLogCli {
+class DurabilityLogERPCCli : public DurabilityLogCli, public ERPCTransport {
     friend void rpc_cont_func(void *ctx, void *tag);
     friend void rpc_cont_func_async(void *ctx, void *tag);
 

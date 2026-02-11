@@ -12,4 +12,6 @@ void ERPCTransport::RunERPCOnce() {
     rpc_->run_event_loop_once();
 }
 
+void ERPCTransport::DoProgress() { RunERPCOnce(); }
+
 }  // namespace lazylog
