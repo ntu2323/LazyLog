@@ -1,32 +1,32 @@
-add_library(lazylogcli STATIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_erpc_cli.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_erpc_cli.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_flat_cli.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/client/lazylog_cli.cc)
-target_link_libraries(lazylogcli
-    PRIVATE ${ERPC_DIR}/build/liberpc.a
-    PRIVATE ibverbs
-    PRIVATE numa
-    PRIVATE infinity
-    PUBLIC glog::glog
-)
+# dur_log first (creates dursvr); rpc/utils add sources to dursvr
+add_subdirectory(dur_log)
+add_subdirectory(rpc)
+add_subdirectory(utils)
+
+# Full client stack only when eRPC is available
+if(ERPC_FOUND)
+    add_library(lazylogcli STATIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_erpc_cli.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_erpc_cli.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/client/lazylog_cli.cc)
+
+    target_link_libraries(lazylogcli
+        PRIVATE erpc
+        PUBLIC glog::glog
+    )
+
+    add_subdirectory(client)
+    add_subdirectory(cons_log)
+    add_subdirectory(benchmark)
+    add_subdirectory(app)
+endif()
 
 option(CORFU "Enable CORFU" OFF)
-
-target_compile_definitions(lazylogcli PRIVATE ERPC_INFINIBAND=true)
-target_include_directories(lazylogcli PRIVATE ${CMAKE_SOURCE_DIR}/RDMA/release/include)
 if(CORFU)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DCORFU")
 endif(CORFU)
 
-add_subdirectory(client)
-add_subdirectory(dur_log)
-add_subdirectory(cons_log)
-add_subdirectory(rpc)
-add_subdirectory(utils)
-add_subdirectory(benchmark)
-add_subdirectory(app)
-
+# Stub rdma.prop for scripts that still pass -P cfg/rdma.prop (no RDMA code)
 add_custom_target(gen_net_config ALL
     DEPENDS ${CMAKE_SOURCE_DIR}/cfg/rdma.prop)
 add_custom_command(

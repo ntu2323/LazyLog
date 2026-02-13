@@ -48,6 +48,16 @@ git clone https://github.com/dassl-uiuc/LazyLog-Artifact.git --recursive
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCORFU=OFF
 cmake --build build -j
 ```
+
+### Build without eRPC (clone-and-run)
+To build **without** eRPC or RDMA (TCP-only durability log server via rpclib), do not install eRPC and configure with a path where `liberpc.a` does not exist. Only the durability log server (`dursvr`) will be built; the full client stack (conssvr, lazylogcli, etc.) requires eRPC.
+```
+git clone https://github.com/dassl-uiuc/LazyLog-Artifact.git --recursive
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DERPC_DIR=/nonexistent
+cmake --build build -j
+# Run: ./build/src/dur_log/dursvr with server.rpc_transport=durlog_rpclib_svr and dur_log.server_uri=host:port
+```
+
 ## Running a simple append-only benchmark on the provided cluster
 
 ### Node list

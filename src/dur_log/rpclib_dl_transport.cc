@@ -27,7 +27,7 @@ void RPCLibDurLogTransport::Initialize(const Properties &p) {
     dur_log_ = std::make_unique<DurabilityLog>();
     dur_log_->Initialize(p, nullptr);
 
-    server_ = std::make_unique<::rpc::server>(port_);
+    server_ = std::make_unique<rpc::server>(port_);
 
     server_->bind("AppendEntry", [this](std::string const &req) {
         LogEntry e;
@@ -35,7 +35,7 @@ void RPCLibDurLogTransport::Initialize(const Properties &p) {
         e.flags = 0;
         uint64_t pri_seq = dur_log_->AppendEntry(e);
         std::string resp(8, '\0');
-        *reinterpret_cast<uint64_t *>(&resp[0]) = pri_seq;
+        *reinterpret_cast<uint64_t *>(resp.data()) = pri_seq;
         return resp;
     });
 
@@ -45,13 +45,13 @@ void RPCLibDurLogTransport::Initialize(const Properties &p) {
         e.flags = 0;
         uint64_t seq = dur_log_->AppendEntry(e);
         std::string resp(8, '\0');
-        *reinterpret_cast<uint64_t *>(&resp[0]) = seq;
+        *reinterpret_cast<uint64_t *>(resp.data()) = seq;
         return resp;
     });
 
     server_->bind("GetNumDurEntry", [this]() {
         std::string resp(2 * sizeof(uint64_t) + sizeof(uint16_t), '\0');
-        uint8_t *buf = reinterpret_cast<uint8_t *>(&resp[0]);
+        uint8_t *buf = reinterpret_cast<uint8_t *>(resp.data());
         *reinterpret_cast<uint64_t *>(buf) = dur_log_->GetNumDurEntry();
         *reinterpret_cast<uint64_t *>(buf + sizeof(uint64_t)) = dur_log_->GetNumOrderedEntry();
         *reinterpret_cast<uint16_t *>(buf + 2 * sizeof(uint64_t)) = dur_log_->GetView();
@@ -89,21 +89,21 @@ void RPCLibDurLogTransport::Initialize(const Properties &p) {
         ReqIdDeserializer(req_ids, reinterpret_cast<const uint8_t *>(req.data()));
         uint64_t n_del = dur_log_->DelOrderedEntries(req_ids);
         std::string resp(8, '\0');
-        *reinterpret_cast<uint64_t *>(&resp[0]) = n_del;
+        *reinterpret_cast<uint64_t *>(resp.data()) = n_del;
         return resp;
     });
 
 #ifdef CORFU
     server_->bind("GetGSN", [this]() {
         std::string resp(8, '\0');
-        *reinterpret_cast<uint64_t *>(&resp[0]) = dur_log_->GetGSN();
+        *reinterpret_cast<uint64_t *>(resp.data()) = dur_log_->GetGSN();
         return resp;
     });
     server_->bind("GetGSNBatch", [this](std::string const &req) {
         if (req.size() < sizeof(uint64_t)) return std::string(8, '\0');
         uint64_t batch_size = *reinterpret_cast<const uint64_t *>(req.data());
         std::string resp(8, '\0');
-        *reinterpret_cast<uint64_t *>(&resp[0]) = dur_log_->GetGSN(batch_size);
+        *reinterpret_cast<uint64_t *>(resp.data()) = dur_log_->GetGSN(batch_size);
         return resp;
     });
 #endif

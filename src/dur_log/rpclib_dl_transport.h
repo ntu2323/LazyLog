@@ -29,11 +29,8 @@ class RPCLibDurLogTransport : public RPCTransport {
     void Finalize() override;
 
    private:
-    void runServer();
-
     std::unique_ptr<DurabilityLog> dur_log_;
-    std::unique_ptr<::rpc::server> server_;
-    std::thread server_thread_;
+    std::unique_ptr<rpc::server> server_;
     uint16_t port_;
     int worker_count_;
 };

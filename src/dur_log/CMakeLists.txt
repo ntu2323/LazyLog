@@ -1,36 +1,22 @@
 set(DUR_LOG_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/dur_log.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/dur_log_flat.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/dur_log_mock.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/dur_svr.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/erpc_dl_transport.cc)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dur_svr.cc)
 
-# Optional: rpclib durability log server transport (set RPCLIB_DIR to rpclib source to enable)
-if(RPCLIB_DIR)
+if(ERPC_FOUND)
+    list(APPEND DUR_LOG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/erpc_dl_transport.cc)
+else()
     list(APPEND DUR_LOG_SRC ${CMAKE_CURRENT_SOURCE_DIR}/rpclib_dl_transport.cc)
-    add_subdirectory(${RPCLIB_DIR} ${CMAKE_BINARY_DIR}/rpclib)
 endif()
 
 add_executable(dursvr ${DUR_LOG_SRC})
-add_executable(basic_flat_cli basic_flat_cli.cc)
 
 target_link_libraries(dursvr
     absl::flat_hash_map
-    infinity
-    ${ERPC_DIR}/build/liberpc.a
-    ibverbs
-    numa
-    glog::glog
-    lazylogcli)
-if(RPCLIB_DIR)
-    target_link_libraries(dursvr PRIVATE rpc)
-    target_include_directories(dursvr PRIVATE ${RPCLIB_DIR}/include)
-endif()
-target_compile_definitions(dursvr PRIVATE ERPC_INFINIBAND=true)
-target_include_directories(dursvr PUBLIC ${CMAKE_SOURCE_DIR}/RDMA/release/include)
+    glog::glog)
 
-target_link_libraries(basic_flat_cli
-    infinity
-    lazylogcli)
-target_compile_definitions(basic_flat_cli PRIVATE ERPC_INFINIBAND=true)
-target_include_directories(basic_flat_cli PUBLIC ${CMAKE_SOURCE_DIR}/RDMA/release/include)
+if(ERPC_FOUND)
+    target_link_libraries(dursvr erpc lazylogcli)
+else()
+    target_link_libraries(dursvr rpc)
+endif()

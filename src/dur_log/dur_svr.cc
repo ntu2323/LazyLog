@@ -1,9 +1,9 @@
-#include "erpc_dl_transport.h"
 #include <signal.h>
 #include <memory>
 
-#include "../utils/properties.h"
+#include "../rpc/transport.h"
 #include "../rpc/rpc_factory.h"
+#include "../utils/properties.h"
 
 void sigint_handler(int _signum) {
     lazylog::RPCTransport::Stop();

@@ -1,6 +1,6 @@
 #include "erpc_dl_transport.h"
 
-#include "dur_log_flat.h"
+#include "dur_log.h"
 #include "../rpc/common.h"
 #include "../rpc/rpc_factory.h"
 
@@ -14,7 +14,7 @@ void svr_sm_handler(int, erpc::SmEventType, erpc::SmErrType, void *) {}
 
 ERPCDurLogTransport::ERPCDurLogTransport() {
     if (!dur_log_) {
-        dur_log_ = new DurabilityLogFlat();
+        dur_log_ = new DurabilityLog();
     }
 }
 

@@ -6,13 +6,9 @@ set(CONS_LOG_SRC
 add_executable(conssvr ${CONS_LOG_SRC})
 
 target_link_libraries(conssvr
-    ${ERPC_DIR}/build/liberpc.a
-    ibverbs
-    numa
+    erpc
     glog::glog
     lazylogcli
     backendcli)
-target_compile_definitions(conssvr PRIVATE ERPC_INFINIBAND=true)
-target_include_directories(conssvr PUBLIC ${CMAKE_SOURCE_DIR}/RDMA/release/include)
 
 add_subdirectory(storage)

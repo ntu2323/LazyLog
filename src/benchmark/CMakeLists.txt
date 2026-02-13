@@ -46,5 +46,3 @@ target_link_libraries(benchmark
   PRIVATE lazylogcli
   PRIVATE backendcli
 )
-
-target_compile_definitions(benchmark PRIVATE ERPC_INFINIBAND=true)
