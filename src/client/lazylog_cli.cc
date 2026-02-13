@@ -5,7 +5,7 @@
 #include <chrono>
 
 #include "../cons_log/cons_log_erpc_cli.h"
-#include "../dur_log/dur_log_erpc_cli.h"
+#include "../dur_log/dur_log_cli.h"
 #include "../rpc/rpc_factory.h"
 
 namespace lazylog {
@@ -28,9 +28,11 @@ void LazyLogClient::Initialize(const Properties &p) {
     inet_pton(AF_INET, cli_ip.c_str(), &addr);
     client_id_ += (ntohl(addr.s_addr) << 6);
 
+    std::string dl_transport = p.GetProperty("dur_log.client_transport", "durlog_rpclib_cli");
     for (auto &s : dl_servers) {
-        // dur_clis_[s] = std::dynamic_pointer_cast<DurabilityLogCli>(RPCFactory::CreateCliRPCTransport(p));
-        dur_clis_[s] = std::make_shared<DurabilityLogERPCCli>();  // TODO: use dynamic type
+        auto cli = std::dynamic_pointer_cast<DurabilityLogCli>(RPCFactory::CreateRPCTransport(dl_transport));
+        if (!cli) throw Exception("dur_log.client_transport must be durlog_rpclib_cli or durlog_erpc_cli");
+        dur_clis_[s] = cli;
         dur_clis_[s]->InitializeConn(p, s, nullptr);
     }
 

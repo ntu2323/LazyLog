@@ -3,7 +3,7 @@
 #include <fstream>
 #include <vector>
 
-#include "../dur_log/dur_log_erpc_cli.h"
+#include "../dur_log/dur_log_cli.h"
 #include "../rpc/rpc_factory.h"
 #include "../utils/timer.h"
 #include "cons_log_erpc_cli.h"
@@ -42,10 +42,11 @@ void ConsensusLog::Initialize(const Properties& p, void* param) {
     std::string pri_dur_uri = p.GetProperty(PROP_DL_PRI_URI, PROP_DL_PRI_URI_DEFAULT);
 
     std::vector<std::string> dur_svr_uri = SeparateValue(p.GetProperty(PROP_DL_SVR_URI, PROP_DL_SVR_URI_DEFAULT), ',');
+    std::string dl_transport = p.GetProperty("dur_log.client_transport", "durlog_rpclib_cli");
     for (auto& d : dur_svr_uri) {
-        // dur_cli_[d] = std::dynamic_pointer_cast<DurabilityLogCli>(
-        //     RPCFactory::CreateCliRPCTransport(p));
-        dur_cli_[d] = std::make_shared<DurabilityLogERPCCli>();
+        auto cli = std::dynamic_pointer_cast<DurabilityLogCli>(RPCFactory::CreateRPCTransport(dl_transport));
+        if (!cli) throw Exception("dur_log.client_transport must be durlog_rpclib_cli or durlog_erpc_cli");
+        dur_cli_[d] = cli;
         dur_cli_[d]->InitializeConn(p, d, reinterpret_cast<void*>(1));
     }
 
