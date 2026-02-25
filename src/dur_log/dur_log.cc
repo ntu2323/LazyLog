@@ -1,8 +1,5 @@
 #include "dur_log.h"
 
-#ifdef LAZYLOG_HAVE_ERPC
-#include "../cons_log/cons_log_erpc_cli.h"
-#endif
 #include "../rpc/rpc_factory.h"
 #include "glog/logging.h"
 

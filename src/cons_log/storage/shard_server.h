@@ -7,11 +7,7 @@
 #include <shared_mutex>
 #include <thread>
 
-#ifdef LAZYLOG_HAVE_ERPC
-#include "../../rpc/erpc_transport.h"
-#else
 #include "../../rpc/transport.h"
-#endif
 #include "glog/logging.h"
 #include "shard_client_interface.h"
 
@@ -27,25 +23,23 @@ class ShardServerMetrics {
     friend std::ostream &operator<<(std::ostream &out, const ShardServerMetrics &B);
 };
 
-class ShardServer
-#ifdef LAZYLOG_HAVE_ERPC
-    : public ERPCTransport
-#else
-    : public RPCTransport
-#endif
-{
+/// Storage logic and buffer-based handlers used by RPCLibShardServer. Not a runnable transport by itself.
+class ShardServer : public RPCTransport {
     friend class RPCLibShardServer;
 
    public:
-    ShardServer();
-    ~ShardServer();
+    ShardServer() = default;
+    ~ShardServer() override = default;
 
     void InitializeConn(const Properties &p, const std::string &svr, void *param) override {
+        (void)p;
+        (void)svr;
+        (void)param;
         LOG(ERROR) << "This is a server RPC transport";
         throw Exception("Wrong rpc transport type");
     }
-    void Initialize(const Properties &p) override;
-    void Finalize() override;
+    void Initialize(const Properties &p) override { (void)p; }
+    void Finalize() override {}
 
     /// Initialize only storage state (stripe_unit_size_, folder_path_, mkdir). Used by rpclib server.
     static void InitStorageState(const Properties &p);
@@ -64,23 +58,6 @@ class ShardServer
     static int writeFromCacheToDisk(uint64_t base_idx);
     static int loadFromDiskToCache(uint64_t base_idx);
     static bool allRPCCompleted(std::vector<RPCToken> &tokens);
-    static bool processExistingDataFiles();
-    static void backgroundFsync();
-
-#ifdef LAZYLOG_HAVE_ERPC
-    static void AppendBatchHandler(erpc::ReqHandle *req_handle, void *context);
-    static void ReplicateBatchHandler(erpc::ReqHandle *req_handle, void *context);
-    static void ReadEntryHandler(erpc::ReqHandle *req_handle, void *context);
-    static void UpdateGlobalIdxHandler(erpc::ReqHandle *req_handle, void *context);
-#ifdef CORFU
-    static void ReadBatchHandler(erpc::ReqHandle *req_handle, void *context);
-    static size_t collectBatchEntries(const uint64_t start_idx, const uint64_t end_idx, uint8_t *buf);
-    static void AppendEntryHandler(erpc::ReqHandle *req_handle, void *context);
-    static void addToEntryCacheAsync(uint64_t base_idx, const uint8_t *buf);
-#endif
-    static void server_func(const Properties &p);
-    static void read_server_func(const Properties &p, int t_id);
-#endif
 
    protected:
     static std::unordered_map<std::string, std::shared_ptr<ShardClientInterface>> backups_;
@@ -98,13 +75,11 @@ class ShardServer
     static uint64_t global_index_;
     static bool terminate_;
 
-    std::vector<std::thread> server_threads_;
-    std::thread fsync_thread_;
-    bool is_primary_;
 #ifdef CORFU
     static int entry_fd_;
     static uint64_t entry_size_;
     static std::unordered_map<uint64_t, std::atomic<int>> cache_size_atomic_;
 #endif
 };
+
 }  // namespace lazylog

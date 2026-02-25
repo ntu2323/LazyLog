@@ -18,7 +18,7 @@ void NaiveBackend::InitializeBackend(const Properties& p) {
     std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (int i = 0; i < shard_num_; i++) {
         auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
-        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib");
         shard_clients_[i] = cli;
         shard_clients_[i]->InitializeConn(p, shd_servers[i], nullptr);
     }
@@ -117,7 +117,7 @@ void NaiveReadBackend::InitializeBackend(const Properties& p) {
     std::vector<std::string> id_offsets = SeparateValue(p.GetProperty("shard.id_offset", "0"), ',');
     for (int i = 0; i < shard_num_; i++) {
         auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
-        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib");
         shard_clients_[i] = cli;
         shard_clients_[i]->SetRemoteIdOffset(std::stoi(id_offsets[i]));
         shard_clients_[i]->InitializeConn(p, shd_servers[i], static_cast<void*>(&thread_id_));
@@ -125,7 +125,7 @@ void NaiveReadBackend::InitializeBackend(const Properties& p) {
 #else
     for (int i = 0; i < shard_num_; i++) {
         auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
-        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib");
         shard_clients_[i] = cli;
         shard_clients_[i]->InitializeConn(p, shd_servers[i], static_cast<void*>(&thread_id_));
     }
@@ -145,7 +145,7 @@ void NaiveReadBackend::InitializeBackendBackup(const Properties& p, int idx) {
     std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (int i = 0; i < shard_num_; i++) {
         auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
-        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib");
         shard_clients_[i] = cli;
         shard_clients_[i]->SetRemoteIdOffset(std::stoi(id_offsets[i]));
         shard_clients_[i]->InitializeConn(p, shd_servers[i], static_cast<void*>(&thread_id_));

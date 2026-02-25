@@ -12,10 +12,6 @@
 #include "../utils/properties.h"
 #include "../utils/sequencer.h"
 
-#ifdef CORFU
-#include "../rpc/erpc_transport.h"
-#endif
-
 namespace lazylog {
 
 /**

@@ -27,7 +27,7 @@ void RPCLibShardServer::Initialize(const Properties &p) {
     for (auto &b : backup_uri) {
       auto cli =
           std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
-      if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+      if (!cli) throw Exception("shard.client_transport must be shard_rpclib");
       ShardServer::backups_[b] = cli;
       ShardServer::backups_[b]->InitializeConn(p, b, nullptr);
     }

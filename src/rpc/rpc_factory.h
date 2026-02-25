@@ -19,9 +19,9 @@ class RPCFactory {
     static bool RegisterRPC(const char *name, RPCCreator creator);
     static std::shared_ptr<RPCTransport> CreateSvrRPCTransport(const Properties &p);
     static std::shared_ptr<RPCTransport> CreateCliRPCTransport(const Properties &p);
-
-private:
     static std::shared_ptr<RPCTransport> CreateRPCTransport(const std::string &rpc_name);
+
+ private:
     static std::map<std::string, RPCCreator> &Registry();
 };
 

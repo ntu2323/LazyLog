@@ -1,10 +1,12 @@
 #include "lazylog_cli.h"
 
+#if defined(__x86_64__) || defined(__i386__)
 #include <x86intrin.h>
+#endif
 
+#include <arpa/inet.h>
 #include <chrono>
 
-#include "../cons_log/cons_log_erpc_cli.h"
 #include "../dur_log/dur_log_cli.h"
 #include "../rpc/rpc_factory.h"
 
@@ -26,12 +28,13 @@ void LazyLogClient::Initialize(const Properties &p) {
     const std::string cli_ip = SeparateValue(p.GetProperty(PROP_DL_CLI_URI, PROP_DL_CLI_URI_DEFAULT), ':')[0];
     in_addr addr;
     inet_pton(AF_INET, cli_ip.c_str(), &addr);
-    client_id_ += (ntohl(addr.s_addr) << 6);
+    uint32_t addr_be = addr.s_addr;  // avoid macro expansion issues with ntohl
+    client_id_ += (static_cast<uint64_t>(ntohl(addr_be)) << 6);
 
     std::string dl_transport = p.GetProperty("dur_log.client_transport", "durlog_rpclib_cli");
     for (auto &s : dl_servers) {
         auto cli = std::dynamic_pointer_cast<DurabilityLogCli>(RPCFactory::CreateRPCTransport(dl_transport));
-        if (!cli) throw Exception("dur_log.client_transport must be durlog_rpclib_cli or durlog_erpc_cli");
+        if (!cli) throw Exception("dur_log.client_transport must be durlog_rpclib_cli");
         dur_clis_[s] = cli;
         dur_clis_[s]->InitializeConn(p, s, nullptr);
     }
