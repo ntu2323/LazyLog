@@ -1,11 +1,12 @@
 #include "shard_server.h"
 
 #include "../../rpc/common.h"
+#include "../../rpc/rpc_factory.h"
 #include "sys/mman.h"
 
 namespace lazylog {
 
-std::unordered_map<std::string, std::shared_ptr<ShardClient>> ShardServer::backups_;
+std::unordered_map<std::string, std::shared_ptr<ShardClientInterface>> ShardServer::backups_;
 std::unordered_map<uint64_t, std::vector<LogEntry>> ShardServer::entries_cache_set_;
 std::map<uint64_t, int> ShardServer::entries_fd_set_;
 std::unordered_map<uint64_t, size_t> ShardServer::cache_size_;
@@ -25,7 +26,9 @@ int ShardServer::entry_fd_ = -1;
 std::unordered_map<uint64_t, std::atomic<int>> ShardServer::cache_size_atomic_;
 #endif
 
+#ifdef LAZYLOG_HAVE_ERPC
 void svr_sm_handler(int, erpc::SmEventType, erpc::SmErrType, void *) {}
+#endif
 
 ShardServer::ShardServer() : is_primary_(false) {}
 
@@ -42,6 +45,7 @@ ShardServer::~ShardServer() {
     }
 }
 
+#ifdef LAZYLOG_HAVE_ERPC
 void ShardServer::backgroundFsync() {
     uint64_t latest_base_idx = 0;
     uint64_t last_synced_base_idx = 0;
@@ -58,11 +62,9 @@ void ShardServer::backgroundFsync() {
         usleep(1000);
     }
 }
+#endif
 
-void ShardServer::Initialize(const Properties &p) {
-    const std::string server_uri = p.GetProperty(PROP_SHD_SVR_URI, PROP_SHD_SVR_URI_DEFAULT);
-    nexus_ = new erpc::Nexus(server_uri, 0, 0);
-
+void ShardServer::InitStorageState(const Properties &p) {
     stripe_unit_size_ = std::stoi(p.GetProperty(PROP_SHD_STRIPE_SIZE, PROP_SHD_STRIPE_SIZE_DEFAULT));
     shard_num_ = std::stoi(p.GetProperty("shard.num", "1"));
     shard_id_ = std::stoi(p.GetProperty("shard.id", "0"));
@@ -77,6 +79,14 @@ void ShardServer::Initialize(const Properties &p) {
             throw Exception("Can't make directory");
         }
     }
+}
+
+void ShardServer::Initialize(const Properties &p) {
+#ifdef LAZYLOG_HAVE_ERPC
+    InitStorageState(p);
+
+    const std::string server_uri = p.GetProperty(PROP_SHD_SVR_URI, PROP_SHD_SVR_URI_DEFAULT);
+    nexus_ = new erpc::Nexus(server_uri, 0, 0);
 
     nexus_->register_req_func(APPEND_BATCH, AppendBatchHandler);
     nexus_->register_req_func(REP_BATCH, ReplicateBatchHandler);
@@ -89,7 +99,6 @@ void ShardServer::Initialize(const Properties &p) {
 #ifndef CORFU
     if (p.GetProperty("leader", "false") != "true") {
         LOG(INFO) << "Not a shard server leader";
-        // fsync_thread_ = std::move(std::thread(ShardServer::backgroundFsync));
         ShardServer::server_func(p);
         return;
     }
@@ -98,13 +107,15 @@ void ShardServer::Initialize(const Properties &p) {
 
     const std::vector<std::string> backup_uri =
         SeparateValue(p.GetProperty(PROP_SHD_BACKUP_URI, PROP_SHD_BACKUP_URI_DEFAULT), ',');
+    std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (auto &b : backup_uri) {
-        backups_[b] = std::make_shared<ShardClient>();
+        auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        backups_[b] = cli;
         backups_[b]->InitializeConn(p, b, nullptr);
     }
 #endif
 
-    // start n threads to handle client reads
     const int n_th = std::stoi(p.GetProperty("threadcount", "1"));
 #ifdef CORFU
     const int offset = std::stoi(p.GetProperty("offset", "0"));
@@ -122,9 +133,14 @@ void ShardServer::Initialize(const Properties &p) {
 #else
     ShardServer::server_func(p);
 #endif
+#else
+    (void)p;
+    LOG(FATAL) << "ShardServer (eRPC) not built; use server.rpc_transport=shard_rpclib_svr";
+#endif
 }
 
 void ShardServer::Finalize() {
+#ifdef LAZYLOG_HAVE_ERPC
     terminate_ = true;
 #ifdef CORFU
     fsync_thread_.join();
@@ -132,8 +148,129 @@ void ShardServer::Finalize() {
     for (auto &t : server_threads_) t.join();
     for (auto &b : backups_) b.second->Finalize();
     delete nexus_;
+#endif
 }
 
+void ShardServer::DoProgressBackups() {
+    for (auto &b : backups_) b.second->DoProgress();
+}
+
+void ShardServer::HandleAppendBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len) {
+    (void)req_len;
+    auto num = *reinterpret_cast<const uint32_t *>(req);
+    LogEntry first_e_in_batch;
+    Deserializer(first_e_in_batch, req + sizeof(uint32_t));
+    uint64_t big_stripe_unit_size = stripe_unit_size_ * shard_num_;
+    uint64_t base_idx = first_e_in_batch.log_idx / big_stripe_unit_size * big_stripe_unit_size;
+
+    std::vector<RPCToken> tokens;
+    tokens.reserve(backups_.size());
+    for (auto &b : backups_) {
+        tokens.emplace_back();
+        b.second->ReplicateBatchAsync(req, req_len, tokens.back());
+        DoProgressBackups();
+    }
+
+    {
+        std::unique_lock<std::shared_mutex> write_lock(cache_rw_lock_);
+        addToEntryCache(base_idx, req);
+        if (entries_cache_set_[base_idx].size() >= static_cast<size_t>(stripe_unit_size_))
+            writeFromCacheToDisk(base_idx);
+    }
+
+    while (!allRPCCompleted(tokens)) {
+        DoProgressBackups();
+    }
+
+    {
+        std::unique_lock<std::shared_mutex> write_lock(cache_rw_lock_);
+        replicated_index_ = entries_cache_set_[base_idx].back().log_idx;
+    }
+    cache_write_cv_.notify_all();
+
+    *reinterpret_cast<int *>(resp) = 0;
+    *resp_len = sizeof(int);
+}
+
+void ShardServer::HandleReplicateBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len) {
+    (void)req_len;
+    LogEntry first_e_in_batch;
+    Deserializer(first_e_in_batch, req + sizeof(uint32_t));
+    uint64_t big_stripe_unit_size = stripe_unit_size_ * shard_num_;
+    uint64_t base_idx = first_e_in_batch.log_idx / big_stripe_unit_size * big_stripe_unit_size;
+
+    addToEntryCache(base_idx, req);
+
+    *reinterpret_cast<Status *>(resp) = Status::OK;
+    if (entries_cache_set_[base_idx].size() >= static_cast<size_t>(stripe_unit_size_)) {
+        if (writeFromCacheToDisk(base_idx) < 0) *reinterpret_cast<Status *>(resp) = Status::ERROR;
+    }
+    *resp_len = sizeof(Status);
+}
+
+void ShardServer::HandleReadEntry(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len) {
+    (void)req_len;
+    uint64_t idx = *reinterpret_cast<const uint64_t *>(req);
+    uint64_t big_stripe_unit_size = stripe_unit_size_ * shard_num_;
+    uint64_t base_idx = idx / big_stripe_unit_size * big_stripe_unit_size;
+    uint64_t local_cache_idx = (idx - base_idx) / shard_num_;
+    size_t len = 0;
+    bool slow_path_exercized = false;
+    {
+        std::shared_lock<std::shared_mutex> read_lock(cache_rw_lock_);
+        while (1) {
+            if (entries_cache_set_.find(base_idx) == entries_cache_set_.end()) {
+                read_lock.unlock();
+                bool loaded_by_me = false;
+                bool loaded = false;
+                {
+                    std::unique_lock<std::shared_mutex> write_lock(cache_rw_lock_);
+                    if (entries_cache_set_.find(base_idx) == entries_cache_set_.end()) {
+                        loaded_by_me = loaded = loadFromDiskToCache(base_idx) == 0;
+                    } else {
+                        loaded = true;
+                    }
+                }
+                if (loaded_by_me) cache_write_cv_.notify_all();
+                read_lock.lock();
+                if (!loaded && entries_cache_set_.find(base_idx) == entries_cache_set_.end()) {
+                    cache_write_cv_.wait(read_lock);
+                    slow_path_exercized = true;
+                    continue;
+                }
+            }
+
+            if (local_cache_idx >= entries_cache_set_[base_idx].size() || idx > replicated_index_ ||
+                idx > global_index_) {
+                cache_write_cv_.wait(read_lock);
+                slow_path_exercized = true;
+                continue;
+            }
+
+            len = Serializer(entries_cache_set_[base_idx][local_cache_idx], resp);
+            break;
+        }
+    }
+    if (slow_path_exercized)
+        metrics_.num_slow_path_reads++;
+    else
+        metrics_.num_fast_path_reads++;
+    *resp_len = len;
+}
+
+void ShardServer::HandleUpdateGlobalIdx(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len) {
+    (void)req_len;
+    uint64_t global_idx = *reinterpret_cast<const uint64_t *>(req);
+    {
+        std::unique_lock<std::shared_mutex> lock(cache_rw_lock_);
+        global_index_ = global_idx;
+    }
+    cache_write_cv_.notify_all();
+    *reinterpret_cast<int *>(resp) = 0;
+    *resp_len = sizeof(int);
+}
+
+#ifdef LAZYLOG_HAVE_ERPC
 void ShardServer::server_func(const Properties &p) {
     const uint8_t phy_port = std::stoi(p.GetProperty("erpc.phy_port", "0"));
 
@@ -476,6 +613,7 @@ void ShardServer::UpdateGlobalIdxHandler(erpc::ReqHandle *req_handle, void *cont
     rpc_->resize_msg_buffer(&resp, sizeof(int));
     rpc_->enqueue_response(req_handle, &resp);
 }
+#endif  // LAZYLOG_HAVE_ERPC
 
 void ShardServer::addToEntryCache(uint64_t base_idx, const uint8_t *buf) {
     // here we assume the rpc only sends entries for the same stripe unit, which is enforced on CL
@@ -622,5 +760,11 @@ bool ShardServer::allRPCCompleted(std::vector<RPCToken> &tokens) {
     }
     return true;
 }
+
+#ifdef LAZYLOG_HAVE_ERPC
+const bool registered_shard_erpc_svr = RPCFactory::RegisterRPC("shard_erpc_svr", []() {
+    return std::dynamic_pointer_cast<RPCTransport>(std::make_shared<ShardServer>());
+});
+#endif
 
 }  // namespace lazylog

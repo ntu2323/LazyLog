@@ -5,10 +5,11 @@
 #include <cerrno>
 
 #include "../../rpc/common.h"
+#include "../../rpc/rpc_factory.h"
 #include "sys/mman.h"
 namespace lazylog {
 
-std::unordered_map<std::string, std::shared_ptr<ShardClient>> ShardServerUnoptimized::backups_;
+std::unordered_map<std::string, std::shared_ptr<ShardClientInterface>> ShardServerUnoptimized::backups_;
 std::unordered_map<uint64_t, int> ShardServerUnoptimized::entries_fd_set_;
 std::unordered_map<uint64_t, size_t> ShardServerUnoptimized::cache_size_;
 std::unordered_map<uint64_t, size_t> ShardServerUnoptimized::num_entries_;
@@ -71,8 +72,11 @@ void ShardServerUnoptimized::Initialize(const Properties &p) {
 
     const std::vector<std::string> backup_uri =
         SeparateValue(p.GetProperty(PROP_SHD_BACKUP_URI, PROP_SHD_BACKUP_URI_DEFAULT), ',');
+    std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (auto &b : backup_uri) {
-        backups_[b] = std::make_shared<ShardClient>();
+        auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        backups_[b] = cli;
         backups_[b]->InitializeConn(p, b, nullptr);
     }
 

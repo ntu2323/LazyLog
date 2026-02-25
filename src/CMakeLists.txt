@@ -3,25 +3,29 @@ add_subdirectory(dur_log)
 add_subdirectory(rpc)
 add_subdirectory(utils)
 
-# Full client stack only when eRPC is available
+# Full client stack: build with rpclib always; add eRPC sources only when eRPC is available
+set(LAZYLOGCLI_SRC
+    ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_rpclib_cli.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_rpclib_cli.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/client/lazylog_cli.cc)
 if(ERPC_FOUND)
-    add_library(lazylogcli STATIC
+    list(APPEND LAZYLOGCLI_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_erpc_cli.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_rpclib_cli.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_erpc_cli.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_rpclib_cli.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/client/lazylog_cli.cc)
-
-    target_link_libraries(lazylogcli
-        PRIVATE erpc rpc
-        PUBLIC glog::glog
-    )
-
-    add_subdirectory(client)
-    add_subdirectory(cons_log)
-    add_subdirectory(benchmark)
-    add_subdirectory(app)
+        ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_erpc_cli.cc)
 endif()
+add_library(lazylogcli STATIC ${LAZYLOGCLI_SRC})
+target_link_libraries(lazylogcli
+    PRIVATE rpc
+    PUBLIC glog::glog
+)
+if(ERPC_FOUND)
+    target_link_libraries(lazylogcli PRIVATE erpc)
+endif()
+
+add_subdirectory(client)
+add_subdirectory(cons_log)
+add_subdirectory(benchmark)
+add_subdirectory(app)
 
 option(CORFU "Enable CORFU" OFF)
 if(CORFU)

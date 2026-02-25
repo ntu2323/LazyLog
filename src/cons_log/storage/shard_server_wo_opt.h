@@ -7,7 +7,7 @@
 
 #include "../../rpc/erpc_transport.h"
 #include "glog/logging.h"
-#include "shard_client.h"
+#include "shard_client_interface.h"
 
 namespace lazylog {
 
@@ -49,7 +49,7 @@ class ShardServerUnoptimized : public ERPCTransport {
     static void read_server_func(const Properties &p, int t_id);
 
    protected:
-    static std::unordered_map<std::string, std::shared_ptr<ShardClient>> backups_;
+    static std::unordered_map<std::string, std::shared_ptr<ShardClientInterface>> backups_;
     static std::unordered_map<uint64_t, std::map<uint64_t, uint64_t>> gsn_to_file_offset_map_;
     static std::unordered_map<uint64_t, int> entries_fd_set_;
     static std::unordered_map<uint64_t, size_t> cache_size_;

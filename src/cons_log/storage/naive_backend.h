@@ -1,6 +1,6 @@
 #pragma once
 
-#include "shard_client.h"
+#include "shard_client_interface.h"
 #include "storage_backend.h"
 
 namespace lazylog {
@@ -24,7 +24,7 @@ class NaiveBackend : public StorageBackend {
     // std::unordered_map<uint64_t, std::vector<LogEntry> > entries_cache_set_;
     size_t stripe_unit_size_;
     int shard_num_;
-    std::unordered_map<int, std::shared_ptr<ShardClient> > shard_clients_;
+    std::unordered_map<int, std::shared_ptr<ShardClientInterface>> shard_clients_;
 };
 
 class NaiveReadBackend : public StorageBackend {
@@ -50,8 +50,8 @@ class NaiveReadBackend : public StorageBackend {
     // std::unordered_map<uint64_t, std::vector<LogEntry> > entries_cache_set_;
     size_t stripe_unit_size_;
     int shard_num_;
-    int thread_id_;  // which server read thread to connect to (0 -> remoteRpcId:64, 1 -> remoteRpcId:65 ...)
-    std::unordered_map<int, std::shared_ptr<ShardClient> > shard_clients_;
+    int thread_id_;
+    std::unordered_map<int, std::shared_ptr<ShardClientInterface>> shard_clients_;
 };
 
 }  // namespace lazylog

@@ -13,6 +13,9 @@ int main(int argc, const char *argv[]) {
     Properties prop;
     ParseCommandLine(argc, argv, prop);
 
+    if (prop.GetProperty(RPCFactory::SVR_RPC_NAME_PROPERTY, "").empty()) {
+        prop.SetProperty(RPCFactory::SVR_RPC_NAME_PROPERTY, "conslog_rpclib_svr");
+    }
     std::shared_ptr<RPCTransport> cons_svr = RPCFactory::CreateSvrRPCTransport(prop);
     if (!cons_svr) {
         return 1;

@@ -1,6 +1,8 @@
 #include "naive_backend.h"
 
 #include "../../rpc/common.h"
+#include "../../rpc/rpc_factory.h"
+#include "../../utils/properties.h"
 
 namespace lazylog {
 
@@ -13,8 +15,11 @@ void NaiveBackend::InitializeBackend(const Properties& p) {
     std::vector<std::string> shd_servers =
         SeparateValue(p.GetProperty(PROP_SHD_PRI_URI, PROP_SHD_PRI_URI_DEFAULT), ',');
     shard_num_ = std::stoll(p.GetProperty("shard.num"));
+    std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (int i = 0; i < shard_num_; i++) {
-        shard_clients_[i] = std::make_shared<ShardClient>();
+        auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        shard_clients_[i] = cli;
         shard_clients_[i]->InitializeConn(p, shd_servers[i], nullptr);
     }
 }
@@ -107,16 +112,21 @@ void NaiveReadBackend::InitializeBackend(const Properties& p) {
     std::vector<std::string> shd_servers =
         SeparateValue(p.GetProperty(PROP_SHD_PRI_URI, PROP_SHD_PRI_URI_DEFAULT), ',');
     shard_num_ = std::stoll(p.GetProperty("shard.num"));
+    std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
 #ifdef CORFU
     std::vector<std::string> id_offsets = SeparateValue(p.GetProperty("shard.id_offset", "0"), ',');
     for (int i = 0; i < shard_num_; i++) {
-        shard_clients_[i] = std::make_shared<ShardClient>();
+        auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        shard_clients_[i] = cli;
         shard_clients_[i]->SetRemoteIdOffset(std::stoi(id_offsets[i]));
         shard_clients_[i]->InitializeConn(p, shd_servers[i], static_cast<void*>(&thread_id_));
     }
 #else
     for (int i = 0; i < shard_num_; i++) {
-        shard_clients_[i] = std::make_shared<ShardClient>();
+        auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        shard_clients_[i] = cli;
         shard_clients_[i]->InitializeConn(p, shd_servers[i], static_cast<void*>(&thread_id_));
     }
 #endif
@@ -132,8 +142,11 @@ void NaiveReadBackend::InitializeBackendBackup(const Properties& p, int idx) {
         shd_servers = SeparateValue(p.GetProperty(PROP_SHD_BACKUP_URI_2, PROP_SHD_BACKUP_URI_DEFAULT), ',');
     std::vector<std::string> id_offsets = SeparateValue(p.GetProperty("shard.id_offset", "0"), ',');
     shard_num_ = std::stoi(p.GetProperty("shard.num", "1"));
+    std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (int i = 0; i < shard_num_; i++) {
-        shard_clients_[i] = std::make_shared<ShardClient>();
+        auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
+        if (!cli) throw Exception("shard.client_transport must be shard_rpclib or shard_erpc");
+        shard_clients_[i] = cli;
         shard_clients_[i]->SetRemoteIdOffset(std::stoi(id_offsets[i]));
         shard_clients_[i]->InitializeConn(p, shd_servers[i], static_cast<void*>(&thread_id_));
     }

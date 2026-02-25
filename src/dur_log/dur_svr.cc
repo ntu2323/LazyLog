@@ -16,6 +16,9 @@ int main(int argc, const char *argv[]) {
     Properties prop;
     ParseCommandLine(argc, argv, prop);
 
+    if (prop.GetProperty(RPCFactory::SVR_RPC_NAME_PROPERTY, "").empty()) {
+        prop.SetProperty(RPCFactory::SVR_RPC_NAME_PROPERTY, "durlog_rpclib_svr");
+    }
     std::shared_ptr<RPCTransport> dur_svr = RPCFactory::CreateSvrRPCTransport(prop);
     dur_svr->Initialize(prop);
 

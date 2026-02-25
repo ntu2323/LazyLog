@@ -7,11 +7,17 @@
 #include <shared_mutex>
 #include <thread>
 
+#ifdef LAZYLOG_HAVE_ERPC
 #include "../../rpc/erpc_transport.h"
+#else
+#include "../../rpc/transport.h"
+#endif
 #include "glog/logging.h"
-#include "shard_client.h"
+#include "shard_client_interface.h"
 
 namespace lazylog {
+
+class RPCLibShardServer;
 
 class ShardServerMetrics {
    public:
@@ -21,7 +27,15 @@ class ShardServerMetrics {
     friend std::ostream &operator<<(std::ostream &out, const ShardServerMetrics &B);
 };
 
-class ShardServer : public ERPCTransport {
+class ShardServer
+#ifdef LAZYLOG_HAVE_ERPC
+    : public ERPCTransport
+#else
+    : public RPCTransport
+#endif
+{
+    friend class RPCLibShardServer;
+
    public:
     ShardServer();
     ~ShardServer();
@@ -33,11 +47,17 @@ class ShardServer : public ERPCTransport {
     void Initialize(const Properties &p) override;
     void Finalize() override;
 
+    /// Initialize only storage state (stripe_unit_size_, folder_path_, mkdir). Used by rpclib server.
+    static void InitStorageState(const Properties &p);
+
+    /// Buffer-based handlers for use by rpclib server. resp_len is in/out.
+    static void HandleAppendBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
+    static void HandleReplicateBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
+    static void HandleReadEntry(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
+    static void HandleUpdateGlobalIdx(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
+
    protected:
-    static void AppendBatchHandler(erpc::ReqHandle *req_handle, void *context);      // called from middle man
-    static void ReplicateBatchHandler(erpc::ReqHandle *req_handle, void *context);   // called from shard primary
-    static void ReadEntryHandler(erpc::ReqHandle *req_handle, void *context);        // called from middle man
-    static void UpdateGlobalIdxHandler(erpc::ReqHandle *req_handle, void *context);  // called from middle man
+    static void DoProgressBackups();
 
     static void addToEntryCache(uint64_t base_idx, const uint8_t *buf);
     static std::string getDataFilePath(uint64_t base_idx);
@@ -47,19 +67,23 @@ class ShardServer : public ERPCTransport {
     static bool processExistingDataFiles();
     static void backgroundFsync();
 
+#ifdef LAZYLOG_HAVE_ERPC
+    static void AppendBatchHandler(erpc::ReqHandle *req_handle, void *context);
+    static void ReplicateBatchHandler(erpc::ReqHandle *req_handle, void *context);
+    static void ReadEntryHandler(erpc::ReqHandle *req_handle, void *context);
+    static void UpdateGlobalIdxHandler(erpc::ReqHandle *req_handle, void *context);
 #ifdef CORFU
-    static void ReadBatchHandler(erpc::ReqHandle *req_handle, void *context);  // called from client
+    static void ReadBatchHandler(erpc::ReqHandle *req_handle, void *context);
     static size_t collectBatchEntries(const uint64_t start_idx, const uint64_t end_idx, uint8_t *buf);
-    static void AppendEntryHandler(erpc::ReqHandle *req_handle, void *context);  // called from client
+    static void AppendEntryHandler(erpc::ReqHandle *req_handle, void *context);
     static void addToEntryCacheAsync(uint64_t base_idx, const uint8_t *buf);
 #endif
-
-    // static int mmapWriteToDisk(std::string &path, const std::vector<LogEntry> &es, size_t size);
     static void server_func(const Properties &p);
     static void read_server_func(const Properties &p, int t_id);
+#endif
 
    protected:
-    static std::unordered_map<std::string, std::shared_ptr<ShardClient>> backups_;
+    static std::unordered_map<std::string, std::shared_ptr<ShardClientInterface>> backups_;
     static std::unordered_map<uint64_t, std::vector<LogEntry>> entries_cache_set_;
     static std::map<uint64_t, int> entries_fd_set_;
     static std::unordered_map<uint64_t, size_t> cache_size_;

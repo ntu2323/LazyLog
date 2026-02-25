@@ -5,6 +5,7 @@
 #include "shard_client.h"
 
 #include "../../rpc/common.h"
+#include "../../rpc/rpc_factory.h"
 
 namespace lazylog {
 
@@ -171,5 +172,9 @@ void ShardClient::ReplicateBatchAsync(const uint8_t* buf, size_t size, RPCToken&
     rpc_->resize_msg_buffer(&req_, size);
     rpc_->enqueue_request(session_num_, REP_BATCH, &req_, &resp_, shd_rpc_cont_func_async, &token);
 }
+
+const bool registered_shard_erpc = RPCFactory::RegisterRPC("shard_erpc", []() {
+    return std::dynamic_pointer_cast<RPCTransport>(std::make_shared<ShardClient>());
+});
 
 }  // namespace lazylog
