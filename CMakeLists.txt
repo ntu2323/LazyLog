@@ -36,36 +36,27 @@ set(RPCLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(RPCLIB_CXX_STANDARD 11 CACHE STRING "" FORCE)
 FetchContent_MakeAvailable(rpclib)
 
-# eRPC optional: if missing, only dursvr (rpclib) is built for clone-and-run
-if(NOT ERPC_DIR)
-    set(ERPC_DIR ${CMAKE_SOURCE_DIR}/../eRPC CACHE PATH "Path to eRPC source")
-endif()
-if(EXISTS "${ERPC_DIR}/build/liberpc.a")
-    set(ERPC_FOUND TRUE CACHE BOOL "eRPC library found")
-    add_compile_definitions(LAZYLOG_HAVE_ERPC)
-    add_library(erpc STATIC IMPORTED GLOBAL)
-    set_target_properties(erpc PROPERTIES
-        IMPORTED_LOCATION "${ERPC_DIR}/build/liberpc.a"
-        INTERFACE_INCLUDE_DIRECTORIES "${ERPC_DIR}/src;${ERPC_DIR}/third_party/asio/include")
-    message(STATUS "eRPC found at ${ERPC_DIR}; building full stack (lazylogcli, conssvr, etc.)")
-else()
-    set(ERPC_FOUND FALSE CACHE BOOL "eRPC library not found")
-    message(STATUS "eRPC not found at ${ERPC_DIR}/build/liberpc.a; building dursvr only (rpclib)")
-endif()
-
+# RPC: rpclib only (eRPC removed)
 find_package(Threads REQUIRED)
-
+find_package(OpenSSL REQUIRED)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/cppkafka/include)
-if(ERPC_FOUND)
-    include_directories(
-        ${ERPC_DIR}/src
-        ${ERPC_DIR}/third_party/asio/include)
-endif()
+message(STATUS "Building with rpclib only (no eRPC)")
 
 add_subdirectory(abseil-cpp)
 add_subdirectory(HdrHistogram_c)
 # RDMA removed - no add_subdirectory(RDMA)
 
 add_subdirectory(cppkafka)
+# Override RdKafka::rdkafka to use OpenSSL targets so linker finds ssl/crypto (e.g. on macOS).
+# Keeps cppkafka/ upstream unmodified.
+if(TARGET RdKafka::rdkafka AND OpenSSL_FOUND)
+  if(UNIX AND NOT APPLE)
+    set_target_properties(RdKafka::rdkafka PROPERTIES
+      INTERFACE_LINK_LIBRARIES "pthread;rt;OpenSSL::SSL;OpenSSL::Crypto;dl;z")
+  else()
+    set_target_properties(RdKafka::rdkafka PROPERTIES
+      INTERFACE_LINK_LIBRARIES "pthread;OpenSSL::SSL;OpenSSL::Crypto;dl;z")
+  endif()
+endif()
 add_subdirectory(src)
 add_subdirectory(tst)
