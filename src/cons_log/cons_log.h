@@ -14,6 +14,7 @@ namespace lazylog {
 
 class ConsensusLog {
     friend class ERPCConsLogTransport;
+    friend class RPCLibConsLogTransport;
    public:
     ConsensusLog();
     ~ConsensusLog();

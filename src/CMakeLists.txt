@@ -9,6 +9,7 @@ if(ERPC_FOUND)
         ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_erpc_cli.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/dur_log/dur_log_rpclib_cli.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_erpc_cli.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/cons_log/cons_log_rpclib_cli.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/client/lazylog_cli.cc)
 
     target_link_libraries(lazylogcli
