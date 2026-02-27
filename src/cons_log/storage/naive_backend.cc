@@ -1,6 +1,7 @@
 #include "naive_backend.h"
 
 #include "../../rpc/common.h"
+#include "shard_client_rpclib.h"
 #include "../../rpc/rpc_factory.h"
 #include "../../utils/properties.h"
 
@@ -11,10 +12,11 @@ NaiveBackend::NaiveBackend() : stripe_unit_size_(0), shard_num_(0) {}
 NaiveBackend::~NaiveBackend() {}
 
 void NaiveBackend::InitializeBackend(const Properties& p) {
+    EnsureShardClientRPCLibRegistered();  // ensure shard rpclib client is linked
     stripe_unit_size_ = std::stoi(p.GetProperty(PROP_SHD_STRIPE_SIZE, PROP_SHD_STRIPE_SIZE_DEFAULT));
     std::vector<std::string> shd_servers =
         SeparateValue(p.GetProperty(PROP_SHD_PRI_URI, PROP_SHD_PRI_URI_DEFAULT), ',');
-    shard_num_ = std::stoll(p.GetProperty("shard.num"));
+    shard_num_ = std::stoll(p.GetProperty("shard.num", "1"));
     std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
     for (int i = 0; i < shard_num_; i++) {
         auto cli = std::dynamic_pointer_cast<ShardClientInterface>(RPCFactory::CreateRPCTransport(shard_transport));
@@ -108,10 +110,11 @@ NaiveReadBackend::NaiveReadBackend(int thread_id)
 NaiveReadBackend::~NaiveReadBackend() {}
 
 void NaiveReadBackend::InitializeBackend(const Properties& p) {
+    EnsureShardClientRPCLibRegistered();  // ensure shard rpclib client is linked
     stripe_unit_size_ = std::stoi(p.GetProperty(PROP_SHD_STRIPE_SIZE, PROP_SHD_STRIPE_SIZE_DEFAULT));
     std::vector<std::string> shd_servers =
         SeparateValue(p.GetProperty(PROP_SHD_PRI_URI, PROP_SHD_PRI_URI_DEFAULT), ',');
-    shard_num_ = std::stoll(p.GetProperty("shard.num"));
+    shard_num_ = std::stoll(p.GetProperty("shard.num", "1"));
     std::string shard_transport = p.GetProperty("shard.client_transport", "shard_rpclib");
 #ifdef CORFU
     std::vector<std::string> id_offsets = SeparateValue(p.GetProperty("shard.id_offset", "0"), ',');

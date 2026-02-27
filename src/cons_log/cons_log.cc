@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../dur_log/dur_log_cli.h"
+#include "../dur_log/dur_log_rpclib_cli.h"
 #include "../rpc/rpc_factory.h"
 #include "../utils/timer.h"
 #include "storage/kafka_backend.h"
@@ -38,6 +39,7 @@ void ConsensusLog::Initialize(const Properties& p, void* param) {
 
     LOG(INFO) << "This is consensus log leader";
 
+    EnsureDurabilityLogRPCLibCliRegistered();  // ensure DL rpclib client is linked
     std::string pri_dur_uri = p.GetProperty(PROP_DL_PRI_URI, PROP_DL_PRI_URI_DEFAULT);
 
     std::vector<std::string> dur_svr_uri = SeparateValue(p.GetProperty(PROP_DL_SVR_URI, PROP_DL_SVR_URI_DEFAULT), ',');

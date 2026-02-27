@@ -1,5 +1,7 @@
 #include <signal.h>
+#include <chrono>
 #include <memory>
+#include <thread>
 
 #include "../rpc/transport.h"
 #include "../rpc/rpc_factory.h"
@@ -22,6 +24,9 @@ int main(int argc, const char *argv[]) {
     std::shared_ptr<RPCTransport> dur_svr = RPCFactory::CreateSvrRPCTransport(prop);
     dur_svr->Initialize(prop);
 
+    while (RPCTransport::Running()) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
     dur_svr->Finalize();
     return 0;
 };

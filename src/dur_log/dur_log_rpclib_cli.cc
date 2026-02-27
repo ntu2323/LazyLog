@@ -172,4 +172,6 @@ const bool registered = RPCFactory::RegisterRPC("durlog_rpclib_cli", []() {
   return std::dynamic_pointer_cast<RPCTransport>(std::make_shared<DurabilityLogRPCLibCli>());
 });
 
+void EnsureDurabilityLogRPCLibCliRegistered() { (void)registered; }
+
 }  // namespace lazylog

@@ -11,6 +11,9 @@
 
 namespace lazylog {
 
+/** Call to ensure shard_rpclib is linked (needed when NaiveBackend uses it via factory). */
+void EnsureShardClientRPCLibRegistered();
+
 class ShardClientRPCLib : public ShardClientInterface {
  public:
   ShardClientRPCLib() = default;

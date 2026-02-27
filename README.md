@@ -1,3 +1,26 @@
+FOR CONVENIENCE:
+(Everything should just be run in the lazy log dir ofc)
+Build:
+mkdir -p build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make dursvr conssvr shardsvr basic_cli basic_be basic_be_read append_bench read_bench -j4
+
+
+Test on mac:
+(durability server)
+./build/src/dur_log/dursvr -p dur_log.server_uri=127.0.0.1:31850 -p leader=true
+
+(shard server)
+mkdir -p ./data
+./build/src/cons_log/storage/shardsvr -p shard.server_uri=127.0.0.1:31860 -p shard.folder_path=./data -p leader=true -p shard.num=1
+
+(consensus server)
+./build/src/cons_log/conssvr -p cons_log.server_uri=127.0.0.1:31852 -p dur_log.server_uri=127.0.0.1:31850 -p dur_log.primary_uri=127.0.0.1:31850 -p shard.primary_uri=127.0.0.1:31860 -p shard.client_uri=127.0.0.1:31861
+
+(client server)
+./build/src/client/basic_cli -p dur_log.server_uri=127.0.0.1:31850 -p dur_log.primary_uri=127.0.0.1:31850 -p dur_log.client_uri=127.0.0.1:31851 -p cons_log.server_uri=127.0.0.1:31852 -p shard.primary_uri=127.0.0.1:31860 -p mode=w
+
+
 # LazyLog: A New Shared Log Abstraction for Low-Latency Applications 
 This repo is the artifact for:
 

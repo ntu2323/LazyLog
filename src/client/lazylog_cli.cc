@@ -8,6 +8,7 @@
 #include <chrono>
 
 #include "../dur_log/dur_log_cli.h"
+#include "../dur_log/dur_log_rpclib_cli.h"
 #include "../rpc/rpc_factory.h"
 
 namespace lazylog {
@@ -20,6 +21,7 @@ using namespace std::chrono;
 LazyLogClient::LazyLogClient() : client_id_(global_cli_id_.fetch_add(1)), maj_threshold_(0), finalized_(false) {}
 
 void LazyLogClient::Initialize(const Properties &p) {
+    EnsureDurabilityLogRPCLibCliRegistered();  // ensure DL rpclib client is linked
     std::vector<std::string> dl_servers = SeparateValue(p.GetProperty(PROP_DL_SVR_URI, PROP_DL_SVR_URI_DEFAULT), ',');
     dl_primary_ = p.GetProperty(PROP_DL_PRI_URI, PROP_DL_PRI_URI);  // todo: leader election for future work
     std::vector<std::string> shd_servers =

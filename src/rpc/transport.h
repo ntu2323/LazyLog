@@ -17,6 +17,7 @@ class RPCTransport {
     virtual void DoProgress() {}
 
     static void Stop();
+    static bool Running() { return run_; }
 
    protected:
     static bool run_;

@@ -101,4 +101,6 @@ const bool registered_shard_rpclib = RPCFactory::RegisterRPC("shard_rpclib", [](
   return std::dynamic_pointer_cast<RPCTransport>(std::make_shared<ShardClientRPCLib>());
 });
 
+void EnsureShardClientRPCLibRegistered() { (void)registered_shard_rpclib; }
+
 }  // namespace lazylog

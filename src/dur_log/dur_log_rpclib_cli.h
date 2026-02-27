@@ -10,6 +10,9 @@
 
 namespace lazylog {
 
+/** Call to ensure durlog_rpclib_cli is linked (needed when cons_log uses it via factory). */
+void EnsureDurabilityLogRPCLibCliRegistered();
+
 class DurabilityLogRPCLibCli : public DurabilityLogCli {
  public:
   DurabilityLogRPCLibCli() = default;
