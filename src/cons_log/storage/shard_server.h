@@ -46,6 +46,9 @@ class ShardServer : public RPCTransport {
 
     /// Buffer-based handlers for use by rpclib server. resp_len is in/out.
     static void HandleAppendBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
+#ifdef CORFU
+    static void HandleAppendEntry(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
+#endif
     static void HandleReplicateBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
     static void HandleReadEntry(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
     static void HandleUpdateGlobalIdx(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len);
@@ -54,6 +57,9 @@ class ShardServer : public RPCTransport {
     static void DoProgressBackups();
 
     static void addToEntryCache(uint64_t base_idx, const uint8_t *buf);
+#ifdef CORFU
+    static void addToEntryCacheAsync(uint64_t base_idx, const uint8_t *buf);
+#endif
     static std::string getDataFilePath(uint64_t base_idx);
     static int writeFromCacheToDisk(uint64_t base_idx);
     static int loadFromDiskToCache(uint64_t base_idx);

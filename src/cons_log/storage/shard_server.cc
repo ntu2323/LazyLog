@@ -95,6 +95,20 @@ void ShardServer::HandleAppendBatch(const uint8_t *req, size_t req_len, uint8_t 
     *resp_len = sizeof(int);
 }
 
+#ifdef CORFU
+void ShardServer::HandleAppendEntry(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len) {
+    (void)req_len;
+    LogEntry e;
+    Deserializer(e, req);
+    uint64_t big_stripe_unit_size = stripe_unit_size_ * shard_num_;
+    uint64_t base_idx = e.log_idx / big_stripe_unit_size * big_stripe_unit_size;
+    addToEntryCacheAsync(base_idx, req);
+    *reinterpret_cast<int *>(resp) = 0;
+    *reinterpret_cast<int *>(resp + sizeof(int)) = 0;
+    *resp_len = 2 * sizeof(int);  // > sizeof(int) so client treats as success
+}
+#endif
+
 void ShardServer::HandleReplicateBatch(const uint8_t *req, size_t req_len, uint8_t *resp, size_t *resp_len) {
     (void)req_len;
     LogEntry first_e_in_batch;

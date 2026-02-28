@@ -8,6 +8,10 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "Min policy version for subpro
 set(CMAKE_CXX_STANDARD 17)
 set(ABSL_PROPAGATE_CXX_STD ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
+# std::shared_mutex requires macOS 10.12+; set deployment target on Apple
+if(APPLE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.14" CACHE STRING "Minimum macOS version")
+endif()
 
 include(FetchContent)
 

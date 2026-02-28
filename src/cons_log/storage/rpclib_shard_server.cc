@@ -36,6 +36,16 @@ void RPCLibShardServer::Initialize(const Properties &p) {
 
   server_ = std::make_unique<rpc::server>(port_);
 
+#ifdef CORFU
+  server_->bind("AppendEntry", [](std::string req) {
+    std::vector<uint8_t> resp_buf(kMaxRespSize);
+    size_t resp_len = 0;
+    ShardServer::HandleAppendEntry(reinterpret_cast<const uint8_t *>(req.data()), req.size(),
+                                  resp_buf.data(), &resp_len);
+    return std::string(reinterpret_cast<char *>(resp_buf.data()), resp_len);
+  });
+#endif
+
   server_->bind("AppendBatch", [](std::string req) {
     std::vector<uint8_t> resp_buf(kMaxRespSize);
     size_t resp_len = 0;

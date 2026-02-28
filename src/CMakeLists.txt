@@ -1,3 +1,8 @@
+option(CORFU "Enable CORFU" OFF)
+if(CORFU)
+    add_compile_definitions(CORFU)
+endif(CORFU)
+
 # RPC core sources (shared by dursvr, conssvr, lazylogcli, backendcli, shardsvr)
 set(RPC_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/rpc/log_entry.cc
@@ -24,11 +29,6 @@ add_subdirectory(cons_log)
 add_subdirectory(benchmark)
 # app (kvsvr) required eRPC; disabled for rpclib-only build
 # add_subdirectory(app)
-
-option(CORFU "Enable CORFU" OFF)
-if(CORFU)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DCORFU")
-endif(CORFU)
 
 # Stub rdma.prop for scripts that still pass -P cfg/rdma.prop (no RDMA code)
 add_custom_target(gen_net_config ALL

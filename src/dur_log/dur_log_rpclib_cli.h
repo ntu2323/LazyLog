@@ -40,7 +40,7 @@ class DurabilityLogRPCLibCli : public DurabilityLogCli {
 
 #ifdef CORFU
   uint64_t getGSN() override;
-  uint64_t getGSNBatch(uint64_t batchSize) override;
+  uint64_t getGSNBatch(uint64_t batchSize);  // CORFU extension, not in base
 #endif
 
   void AddPendingReq(std::shared_ptr<RPCToken> &token) override;
