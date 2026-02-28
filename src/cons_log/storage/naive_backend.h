@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unordered_map>
+
 #include "shard_client_interface.h"
 #include "storage_backend.h"
 
