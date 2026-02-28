@@ -1,7 +1,7 @@
 CORFU TESTING INFO HERE FOR CONVENIENCE:
 
 testing CORFU locally (TODO: for multiple machines an ansible script might be nice):
-
+```bash
 sudo apt update
 sudo apt install git -y
 
@@ -11,6 +11,8 @@ bash scripts/deps.sh
 
 sudo apt-get update
 sudo apt-get install build-essential -y
+
+```
 
 ```bash
 
