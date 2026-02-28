@@ -6,6 +6,7 @@
 #include <map>
 #include <shared_mutex>
 #include <thread>
+#include <unordered_map>
 
 #include "../../rpc/transport.h"
 #include "glog/logging.h"
