@@ -1,4 +1,16 @@
-FOR CONVENIENCE:
+CORFU TESTING INFO HERE FOR CONVENIENCE:
+
+testing CORFU locally (TODO: for multiple machines an ansible script might be nice):
+
+```bash
+
+cd LazyLog-Artifact
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCORFU=ON
+cmake --build build --target dursvr shardsvr append_bench -j
+./scripts/run_local_corfu.sh
+```
+
+`./scripts/run_local_corfu.sh 10` for a 10-second run
 
 
 
