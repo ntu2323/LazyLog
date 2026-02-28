@@ -2,6 +2,27 @@ cmake_minimum_required(VERSION 3.14)
 
 project(LazyLog)
 
+# On macOS with Homebrew, help find_package locate OpenSSL, Boost, RdKafka
+if(APPLE)
+  if(EXISTS "/opt/homebrew")
+    list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew")
+    if(NOT RdKafka_ROOT)
+      set(RdKafka_ROOT "/opt/homebrew")
+    endif()
+    if(NOT Boost_ROOT)
+      set(Boost_ROOT "/opt/homebrew")
+    endif()
+  elseif(EXISTS "/usr/local")
+    list(APPEND CMAKE_PREFIX_PATH "/usr/local")
+    if(NOT RdKafka_ROOT)
+      set(RdKafka_ROOT "/usr/local")
+    endif()
+    if(NOT Boost_ROOT)
+      set(Boost_ROOT "/usr/local")
+    endif()
+  endif()
+endif()
+
 # glog v0.6.0 uses an old CMake policy; allow compatibility so FetchContent succeeds
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "Min policy version for subprojects (glog)")
 

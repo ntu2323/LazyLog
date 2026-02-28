@@ -33,7 +33,7 @@ Some of the installation steps need to be done on all the nodes (16 is sufficien
 cd scripts
 ./install_mlnx.sh
 ```
-* Install dependencies
+* Install dependencies (works on Linux/Ubuntu via apt and macOS via Homebrew)
 ```
 cd scripts
 ./deps.sh
