@@ -1,6 +1,7 @@
 #include "properties.h"
 
 #include <sstream>
+#include <vector>
 
 namespace lazylog {
 
