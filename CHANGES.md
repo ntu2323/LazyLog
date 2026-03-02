@@ -1,3 +1,26 @@
+
+## High Level Major Changes
+
+- Durability log
+  - Swapped the durability log client and server from eRPC to rpclib by introducing `DurabilityLogRPCLibCli` and `rpclib_dl_transport`, and updating `dur_svr` to use a rpclib server transport.
+  - Removed the old eRPC durability-log client/transport and kept the core durability-log logic (`dur_log.cc`) while adapting it to the new transport layer.
+
+- Consistency log 
+  - Replaced the eRPC-based consistency-log client with a rpclib-based implementation (`cons_log_rpclib_cli` + `rpclib_cl_transport`), and updated `cons_svr` to run on a rpclib server transport.
+  - Simplified the control path so all sequencing-layer communication with the durability log and shards uses `RPCFactory`-created rpclib transports.
+
+- Shard storage
+  - Introduced a transport abstraction (`ShardClientInterface`) and a concrete rpclib implementation (`ShardClientRPCLib` + `rpclib_shard_server`), then removed the older shard client/server variants tied to eRPC.
+  - Updated `ShardServer` and `shard_svr.cc` to use rpclib-based RPCs and to encapsulate on-disk storage, caching, and replication behind buffer-based handlers.
+  - Adjusted the naive backend to speak only to `ShardClientInterface` implementations (defaulting to the rpclib client) and added missing standard-library includes needed for Linux builds.
+
+- RPC core
+  - Extended `RPCFactory` and `RPCTransport` to register and create the new rpclib transports for durability log, consistency log, and shard servers, and removed the eRPC transport implementation.
+  - Tweaked `log_entry` helpers so that serialization/deserialization works cleanly with rpclib and compiles across compilers.
+
+
+
+
 # Change Log
 
 This document lists all files modified since commit `c2428d207dd92a1a520da071f8f194e99cfe8a19` (start of rpclib incorporation), and for each file indicates whether it was **newly created**, **modified**, or **removed**.
@@ -90,26 +113,5 @@ This document lists all files modified since commit `c2428d207dd92a1a520da071f8f
 
 - `tst/CMakeLists.txt` (**existing file, modified**): Updated test build wiring to account for rpclib-based transports and the updated library layout.
 
----
 
-## High Level Major Changes
-
-- Durability log
-  - Swapped the durability log client and server from eRPC to rpclib by introducing `DurabilityLogRPCLibCli` and `rpclib_dl_transport`, and updating `dur_svr` to use a rpclib server transport.
-  - Removed the old eRPC durability-log client/transport and kept the core durability-log logic (`dur_log.cc`) while adapting it to the new transport layer.
-
-- Consistency log 
-  - Replaced the eRPC-based consistency-log client with a rpclib-based implementation (`cons_log_rpclib_cli` + `rpclib_cl_transport`), and updated `cons_svr` to run on a rpclib server transport.
-  - Simplified the control path so all sequencing-layer communication with the durability log and shards uses `RPCFactory`-created rpclib transports.
-
-- Shard storage
-  - Introduced a transport abstraction (`ShardClientInterface`) and a concrete rpclib implementation (`ShardClientRPCLib` + `rpclib_shard_server`), then removed the older shard client/server variants tied to eRPC.
-  - Updated `ShardServer` and `shard_svr.cc` to use rpclib-based RPCs and to encapsulate on-disk storage, caching, and replication behind buffer-based handlers.
-  - Adjusted the naive backend to speak only to `ShardClientInterface` implementations (defaulting to the rpclib client) and added missing standard-library includes needed for Linux builds.
-
-- RPC core
-  - Extended `RPCFactory` and `RPCTransport` to register and create the new rpclib transports for durability log, consistency log, and shard servers, and removed the eRPC transport implementation.
-  - Tweaked `log_entry` helpers so that serialization/deserialization works cleanly with rpclib and compiles across compilers.
-
----
 
