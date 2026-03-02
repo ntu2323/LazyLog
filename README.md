@@ -1,4 +1,4 @@
-CORFU TESTING INFO HERE FOR CONVENIENCE:
+#CORFU testing info
 
 testing CORFU locally (TODO: for multiple machines an ansible script might be nice):
 ```bash
@@ -23,8 +23,6 @@ cmake --build build --target dursvr shardsvr append_bench -j
 ```
 
 `./scripts/run_local_corfu.sh 10` for a 10-second run
-
-
 
 # LazyLog: A New Shared Log Abstraction for Low-Latency Applications 
 This repo is the artifact for:
