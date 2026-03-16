@@ -9,6 +9,7 @@ case "$(uname -s)" in
       # build-essential provides g++, make, etc.
       sudo apt-get install -y \
         build-essential \
+        git \
         libnuma-dev \
         librdkafka-dev \
         libboost-all-dev \
@@ -22,6 +23,7 @@ case "$(uname -s)" in
       sudo dnf install -y \
         gcc-c++ \
         make \
+        git \
         numactl-devel \
         librdkafka-devel \
         boost-devel \
