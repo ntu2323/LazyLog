@@ -2,7 +2,7 @@
 
 set -x
 
-source  $(dirname $0)/../usr_cfg.sh
+source $(dirname $0)/../legacy/usr_cfg.sh
 source  $(dirname $0)/common.sh
 ll_dir=$(realpath $(dirname $0)/../..)
 

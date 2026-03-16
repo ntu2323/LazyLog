@@ -8,7 +8,7 @@ shard_2=("node10" "node11" "node9") # primary last
 shard_3=("node9" "node10" "node11") # primary last
 shard_4=("node13" "node14" "node12") # primary last
 
-source $(dirname $0)/../usr_cfg.sh
+source $(dirname $0)/../legacy/usr_cfg.sh
 ll_dir=$(realpath $(dirname $0)/../..)
 
 log_dir="$data_dir/logs"

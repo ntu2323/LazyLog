@@ -6,7 +6,9 @@ case "$(uname -s)" in
     if [ -f /etc/debian_version ]; then
       echo "Installing dependencies via apt (Debian/Ubuntu)..."
       sudo apt-get update
+      # build-essential provides g++, make, etc.
       sudo apt-get install -y \
+        build-essential \
         libnuma-dev \
         librdkafka-dev \
         libboost-all-dev \
@@ -16,7 +18,10 @@ case "$(uname -s)" in
         cmake
     elif [ -f /etc/redhat-release ] || [ -f /etc/fedora-release ]; then
       echo "Installing dependencies via dnf (Fedora/RHEL)..."
+      # gcc-c++ provides g++, and make is needed for builds.
       sudo dnf install -y \
+        gcc-c++ \
+        make \
         numactl-devel \
         librdkafka-devel \
         boost-devel \

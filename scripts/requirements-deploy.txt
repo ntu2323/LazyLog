@@ -1,0 +1,3 @@
+# For scripts/deploy_vm.py (GCE API)
+google-auth>=2.0.0
+google-cloud-compute>=1.14.0

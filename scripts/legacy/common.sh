@@ -17,7 +17,7 @@ client_nodes=("node0")
 source $(dirname $0)/usr_cfg.sh
 
 log_dir="$data_dir/logs"
-ll_dir=$(realpath $(dirname $0)/..)
+ll_dir=$(realpath $(dirname $0)/../..)
 script_dir=${ll_dir}/scripts
 
 # arg: ip_addr of node, number of threads
