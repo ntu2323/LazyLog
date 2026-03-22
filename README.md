@@ -22,7 +22,28 @@ cmake --build build --target dursvr shardsvr append_bench -j
 ./scripts/run_local_corfu.sh
 ```
 
-`./scripts/run_local_corfu.sh 10` for a 10-second run
+testing CORFU remotely:
+
+```bash
+# 1) Build CORFU binaries (same as local)
+cd LazyLog-Artifact
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCORFU=ON
+cmake --build build --target dursvr shardsvr append_bench -j
+
+# 2) From the scripts/ directory, create one GCE VM per CORFU role, you will need to fill out the secrets folder
+cd scripts
+export SSH_USER=your_ssh_username
+python3 create_remote_corfu_cluster.py --name-prefix lazylog
+```
+IMPORTANT: Right now no automation for netowrk configuration. Remember to allow all inbound traffic on the VMs. Or you can be more granular if you want (check out the ports that each server uses in run_remote_corfu.py)
+Follow the instructions that the script gives you after that (It will give you a command to run)
+
+
+
+```bash
+
+
+
 
 # LazyLog: A New Shared Log Abstraction for Low-Latency Applications 
 This repo is the artifact for:
@@ -41,7 +62,7 @@ Some of the installation steps need to be done on all the nodes (16 is sufficien
 * Install RDMA drivers. This step needs to be done on all the nodes in the cluster and the nodes must be rebooted after this step completes
 ```
 cd scripts
-./install_mlnx.sh
+./legacy/install_mlnx.sh
 ```
 * Install dependencies (works on Linux/Ubuntu via apt and macOS via Homebrew)
 ```
@@ -111,7 +132,7 @@ cmake --build build -j
   ```
   ssh -o StrictHostKeyChecking=no -i ${PATH_TO_KEY} luoxh@${HOST_ADDR_NODE0}
   ```
-* Modify your username and passless private key path in `scripts/usr_cfg.sh`. (already done)
+* Modify your username and passless private key path in `scripts/legacy/usr_cfg.sh`. (already done)
 * Run the following 
 ```
 # Create a logs directory
@@ -127,7 +148,7 @@ cd scripts
 cd scripts
 python3 analyze.py
 ```
-* If you wish the change the number of clients and message size, they can be modified in [these lines](https://github.com/dassl-uiuc/LazyLog-Artifact/blob/465c9614e221845f77f3d2f425f47a48f21090b3/scripts/run.sh#L276-L279) in the `run.sh` script. 
+* If you wish the change the number of clients and message size, they can be modified in [these lines](https://github.com/dassl-uiuc/LazyLog-Artifact/blob/465c9614e221845f77f3d2f425f47a48f21090b3/scripts/run.sh#L276-L279) in the `scripts/legacy/run.sh` script. 
 
 ### Steps for Results
 
@@ -142,8 +163,8 @@ cp ./cfg/rdma.prop ./cfg_3_way/
 
 cd scripts
 sudo rm -rf ../logs*
-./fig6.sh
-./fig7.sh
+./legacy/fig6.sh
+./legacy/fig7.sh
 python3 analyze.py
 ```
 To get latency for Scalog, first build scalog:
@@ -218,7 +239,7 @@ To get the throughput for Erwin, run:
 ```bash
 cd scripts
 sudo rm -rf ../logs*
-./fig12.sh
+./legacy/fig12.sh
 python3 analyze.py
 ```
 
@@ -232,14 +253,14 @@ cmake --build build -j
 
 cd scripts
 sudo rm -rf ../logs*
-./fig13.sh
+./legacy/fig13.sh
 python3 analyze.py
 ```
 To get the latency vs. throughput for Erwin, run:
 ```bash
 cd scripts
 sudo rm -rf ../logs*  # analyze the previous results before removing them
-./fig13b.sh
+./legacy/fig13b.sh
 python3 analyze.py
 ```
 
