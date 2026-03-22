@@ -23,7 +23,7 @@ import time
 # -----------------------------------------------------------------------------
 PROJECT_ID = "corfu-488815"
 ZONE = "us-east4-c"
-MACHINE_TYPE = "e2-micro"  # minimal; use e2-small for a bit more headroom
+MACHINE_TYPE = "e2-medium"  # 2 GB RAM; needed for clone + deps + build on each VM
 IMAGE_PROJECT = "ubuntu-os-cloud"
 IMAGE_FAMILY = "ubuntu-2204-lts"
 INSTANCE_NAME = "lazylog-vm-1"

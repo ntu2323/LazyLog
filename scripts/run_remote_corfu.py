@@ -9,7 +9,7 @@ Usage:
   # Or specify hosts separately:
   python scripts/run_remote_corfu.py --dur DUR --shard0 S0 --shard1 S1 --shard2 S2 --client CLIENT
 
-Each host must have the repo at the same path (set LAZYLOG_REPO or --repo-path). Default repo path: current directory when script is run, or $HOME/LazyLog-Artifact when running remotely (override with --remote-repo).
+Each host must have the repo built under the same path (default on each VM: ~/LazyLog-Artifact). Override with --remote-repo if needed. Do not rely on LAZYLOG_REPO from your laptop — that path is local only.
 """
 
 import argparse
@@ -39,7 +39,14 @@ SHARD2_PORT = 31864
 CLIENT_PORT = 31851
 
 
-def ssh_cmd(host: str, command: str, ssh_user: str, ssh_key: str | None, wait: bool = True) -> subprocess.Popen | None:
+def ssh_cmd(
+    host: str,
+    command: str,
+    ssh_user: str,
+    ssh_key: str | None,
+    wait: bool = True,
+    echo: bool = False,
+) -> subprocess.Popen | None:
     """Run command on host via SSH. If wait=False, return the Popen; else wait and return None."""
     base = ["ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=10"]
     if ssh_key:
@@ -51,13 +58,23 @@ def ssh_cmd(host: str, command: str, ssh_user: str, ssh_key: str | None, wait: b
         out, err = p.communicate()
         if p.returncode != 0:
             raise RuntimeError(f"SSH {host}: {err or out or 'non-zero exit'}")
+        if echo:
+            if out:
+                print(out, end="")
+            if err:
+                print(err, end="", file=sys.stderr)
         return None
     return p
 
 
 def remote_run_background(host: str, command: str, ssh_user: str, ssh_key: str | None) -> None:
-    """Start command in background on remote host (nohup; stdout/stderr to ~/output.txt)."""
-    remote_cmd = f"nohup {command} </dev/null >$HOME/output.txt 2>&1 &"
+    """Start command in background on remote host (nohup; stdout/stderr to ~/output.txt).
+
+    The full command is run under ``bash -c "..."`` so ``nohup`` applies to the whole
+    ``cd && server`` pipeline. (Plain ``nohup cd ... && binary`` only nohups ``cd``, not the server.)
+    """
+    escaped = command.replace('"', '\\"')
+    remote_cmd = f'nohup bash -c "{escaped}" </dev/null >>$HOME/output.txt 2>&1 &'
     ssh_cmd(host, remote_cmd, ssh_user, ssh_key, wait=True)
 
 
@@ -74,10 +91,17 @@ def main() -> None:
                     "  - Populate the HOSTS dict at the top of this file."
     )
     ap.add_argument("--runtime", type=int, default=10, help="Benchmark runtime in seconds (default 10)")
+    ap.add_argument(
+        "--server-warmup",
+        type=int,
+        default=20,
+        help="Seconds to wait after all servers start before running the client (default 20). "
+             "Increase if you see RPC timeouts while servers are still initializing.",
+    )
     ap.add_argument("--repo-path", type=str, default=os.environ.get("LAZYLOG_REPO", ""),
-                    help="Local path to repo (for display). Remote path set by --remote-repo.")
+                    help="Local path on this machine only (e.g. LAZYLOG_REPO). Not used for SSH paths.")
     ap.add_argument("--remote-repo", type=str, default="",
-                    help="Path to LazyLog-Artifact on remote hosts (default: same as repo-path or $HOME/LazyLog-Artifact)")
+                    help="Path to LazyLog-Artifact on each remote host (default: $HOME/LazyLog-Artifact on the VM).")
     ap.add_argument("--ssh-user", type=str, default=os.environ.get("SSH_USER", ""),
                     help="SSH username (or set SSH_USER)")
     ap.add_argument("--ssh-key", type=str, default=os.environ.get("SSH_KEY_FILE", ""),
@@ -125,7 +149,8 @@ def main() -> None:
     if not args.ssh_user:
         sys.exit("Set --ssh-user or SSH_USER environment variable.")
 
-    repo = args.remote_repo or args.repo_path or os.path.expanduser("~/LazyLog-Artifact")
+    # Never use local --repo-path / LAZYLOG_REPO for remote "cd" (e.g. /Users/... breaks on Linux VMs).
+    repo = args.remote_repo or "${HOME}/LazyLog-Artifact"
     build = f"{repo}/build"
 
     def b(path: str) -> str:
@@ -161,7 +186,7 @@ def main() -> None:
             f"-p server.rpc_transport=durlog_rpclib_svr -p leader=true",
             args.ssh_user, args.ssh_key or None
         )
-        time.sleep(2)
+        time.sleep(3)
 
         # 2) Start primary shard on shard0_host
         print(f"Starting primary shard on {shard0_host}:{SHARD0_PORT}...")
@@ -187,11 +212,17 @@ def main() -> None:
             f"-p shard.server_uri={shard2_host}:{SHARD2_PORT} -p shard.folder_path=./data3 -p shard.num=1",
             args.ssh_user, args.ssh_key or None
         )
-        time.sleep(3)
+        print(
+            f"Waiting {args.server_warmup}s for servers to be ready before client "
+            f"(override with --server-warmup)..."
+        )
+        time.sleep(args.server_warmup)
 
-        # 4) Run append benchmark on client_host (foreground)
+        # 4) Run append benchmark on client_host (foreground).
+        # Also append client stdout/stderr to ~/output.txt on the client (same as servers use).
         print(f"Running CORFU append benchmark on {client_host} (runtime={args.runtime}s)...")
         client_cmd = (
+            "set -o pipefail; "
             f"cd {repo} && {b('src/client/benchmarking/append_bench')} "
             f"-p dur_log.server_uri={dur_host}:{DUR_PORT} "
             f"-p dur_log.primary_uri={dur_host}:{DUR_PORT} "
@@ -200,9 +231,17 @@ def main() -> None:
             f"-p shard.backup_uri={shard1_host}:{SHARD1_PORT} "
             f"-p shard.backup_uri_2={shard2_host}:{SHARD2_PORT} "
             f"-p shard.num=1 -p shard.id_offset=0 "
-            f"-p runtime_secs={args.runtime} -p threadcount=1"
+            f"-p runtime_secs={args.runtime} -p threadcount=1 "
+            "2>&1 | tee -a $HOME/output.txt"
         )
-        ssh_cmd(client_host, client_cmd, args.ssh_user, args.ssh_key or None, wait=True)
+        ssh_cmd(
+            client_host,
+            client_cmd,
+            args.ssh_user,
+            args.ssh_key or None,
+            wait=True,
+            echo=True,
+        )
         print("CORFU remote run completed successfully.")
         print("\nRole to host mapping used in this run:")
         print(f"  dur log server : {dur_host}")

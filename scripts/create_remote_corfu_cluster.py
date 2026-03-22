@@ -16,15 +16,42 @@ This script uses deploy_vm.create_vm() to create the instances and prints:
 """
 
 import argparse
+import concurrent.futures
 import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
+import time
 from typing import Dict
 
 import deploy_vm
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_CORFU_BUILD_SCRIPT = os.path.join(_SCRIPT_DIR, "corfu_build_script.sh")
+_SSH_KEY_PLACEHOLDER = "___LAZYLOG_SSH_PRIVATE_KEY___"
+
+
+def _ssh_common_opts() -> list[str]:
+    return ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"]
+
+
+def _scp_build_script(local_path: str, ssh_user: str, ssh_key: str | None, host_ip: str) -> None:
+    cmd = ["scp", *_ssh_common_opts()]
+    if ssh_key:
+        cmd.extend(["-i", ssh_key])
+    cmd.extend([local_path, f"{ssh_user}@{host_ip}:~/build_script"])
+    subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+
+def _load_rendered_build_script(ssh_private_key: str) -> str:
+    if not os.path.isfile(_CORFU_BUILD_SCRIPT):
+        sys.exit(f"Missing {_CORFU_BUILD_SCRIPT}")
+    with open(_CORFU_BUILD_SCRIPT, encoding="utf-8") as f:
+        template = f.read()
+    if _SSH_KEY_PLACEHOLDER not in template:
+        sys.exit(f"{_CORFU_BUILD_SCRIPT} must contain placeholder {_SSH_KEY_PLACEHOLDER}")
+    return template.replace(_SSH_KEY_PLACEHOLDER, ssh_private_key)
 _GCP_SECRETS_PATH = os.path.join(_SCRIPT_DIR, "secrets", "gcp_secrets.py")
 
 
@@ -76,6 +103,37 @@ def create_cluster(name_prefix: str | None = None) -> Dict[str, str]:
     return hosts
 
 
+def _wait_for_ssh(
+    host: str,
+    ssh_user: str,
+    ssh_key: str | None,
+    timeout_sec: int = 120,
+    interval_sec: int = 5,
+) -> bool:
+    """Return True once SSH to host succeeds, False if timeout is reached."""
+    deadline = time.monotonic() + timeout_sec
+    ssh_base = [
+        "ssh",
+        "-o",
+        "StrictHostKeyChecking=no",
+        "-o",
+        "UserKnownHostsFile=/dev/null",
+        "-o",
+        "ConnectTimeout=5",
+        f"{ssh_user}@{host}",
+        "exit",
+        "0",
+    ]
+    if ssh_key:
+        ssh_base = ssh_base[:1] + ["-i", ssh_key] + ssh_base[1:]
+    while time.monotonic() < deadline:
+        r = subprocess.run(ssh_base, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return True
+        time.sleep(interval_sec)
+    return False
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description=(
@@ -124,51 +182,79 @@ def main() -> None:
         inst = f"{args.name_prefix}-{role}"
         print(f"  {role:<7} {inst:<28} {hosts[role]}")
 
+    # Wait for SSH to be available on all VMs (GCE reports "running" before sshd is up).
+    print("\nWaiting for SSH to become available on all VMs (up to 2 min per host)...")
+    ssh_timeout = 120
+    ssh_interval = 5
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(roles)) as ex:
+        futures = {
+            ex.submit(
+                _wait_for_ssh,
+                hosts[role],
+                args.ssh_user,
+                args.ssh_key or None,
+                ssh_timeout,
+                ssh_interval,
+            ): role
+            for role in roles
+        }
+        for fut in concurrent.futures.as_completed(futures):
+            role = futures[fut]
+            try:
+                if not fut.result():
+                    sys.exit(
+                        f"SSH to {role} ({hosts[role]}) did not become available within {ssh_timeout}s. "
+                        "Check the VM and firewall (port 22)."
+                    )
+            except Exception as e:
+                sys.exit(f"Error waiting for SSH to {role} ({hosts[role]}): {e}")
+    print("  All VMs are reachable via SSH.")
+
     # Build on each VM: clone (or reuse) the repo and build CORFU targets remotely.
     print(
         "\nSetting up LazyLog-Artifact and building CORFU binaries on each VM "
         "(this runs git clone / deps.sh / cmake / make remotely, in parallel)."
     )
 
-    # Launch remote setup/build on all roles concurrently.
+    # Render corfu_build_script.sh (inject deploy key), copy to each VM as ~/build_script, then run it.
+    rendered = _load_rendered_build_script(ssh_private_key)
+    with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".sh", encoding="utf-8") as tf:
+        tf.write(rendered)
+        local_script = tf.name
+
+    print("\nCopying corfu_build_script.sh to each VM as ~/build_script ...")
+    try:
+
+        def _scp_one(role_ip: tuple[str, str]) -> None:
+            role, ip = role_ip
+            _scp_build_script(local_script, args.ssh_user, args.ssh_key or None, ip)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(roles)) as ex:
+            list(ex.map(_scp_one, [(r, hosts[r]) for r in roles]))
+    except subprocess.CalledProcessError as e:
+        os.unlink(local_script)
+        sys.exit(
+            f"scp to ~/build_script failed:\n"
+            f"stdout:\n{e.stdout}\nstderr:\n{e.stderr}"
+        )
+    finally:
+        try:
+            os.unlink(local_script)
+        except OSError:
+            pass
+
+    # Launch remote build on all roles concurrently (runs ~/build_script).
     procs: list[tuple[str, str, subprocess.Popen]] = []
     for role in roles:
         ip = hosts[role]
         ssh_target = f"{args.ssh_user}@{ip}"
-        ssh_cmd = [
-            "ssh",
-            "-o",
-            "StrictHostKeyChecking=no",
-            "-o",
-            "UserKnownHostsFile=/dev/null",
-        ]
+        ssh_cmd = ["ssh", *_ssh_common_opts()]
         if args.ssh_key:
             ssh_cmd.extend(["-i", args.ssh_key])
         ssh_cmd.append(ssh_target)
 
-        remote_script = (
-            "set -euo pipefail; "
-            "mkdir -p ~/.ssh; chmod 700 ~/.ssh; "
-            "cat > ~/.ssh/id_ed25519 << 'EOF_SSH_KEY'\n"
-            f"{ssh_private_key}\n"
-            "EOF_SSH_KEY\n"
-            "chmod 600 ~/.ssh/id_ed25519; "
-            "ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null || true; "
-            "if [ -d ~/LazyLog-Artifact ]; then "
-            "  cd ~/LazyLog-Artifact; "
-            "  git fetch --all || true; "
-            "else "
-            "  git clone git@github.com:ntu2323/LazyLog.git ~/LazyLog-Artifact; "
-            "  cd ~/LazyLog-Artifact; "
-            "fi; "
-            "git submodule update --init --recursive; "
-            "bash scripts/deps.sh; "
-            "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCORFU=ON; "
-            "cmake --build build --target dursvr shardsvr append_bench -j"
-        )
-
-        full_cmd = ssh_cmd + [remote_script]
-        print(f"  [{role}] cloning/building on {ip} (started in background) ...")
+        full_cmd = ssh_cmd + ["bash ~/build_script"]
+        print(f"  [{role}] running ~/build_script on {ip} (started in background) ...")
         try:
             p = subprocess.Popen(full_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         except Exception as e:
